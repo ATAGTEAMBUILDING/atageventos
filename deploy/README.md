@@ -101,10 +101,32 @@ in the deploy env (`GOOGLE_OAUTH_CLIENT_ID`, non-secret) and the **secret** in t
 `GOOGLE_OAUTH_CLIENT_SECRET` secret (step 3). Redeploy. "Continue with Google"
 now works and dev-login turns off automatically.
 
+## Migrations
+
+The container starts the server directly (so cold starts are fast and reliable);
+migrations are applied out-of-band through the Cloud SQL Auth Proxy from Cloud
+Shell. Run this whenever you ship a schema change:
+
+```bash
+cd ~/atageventos
+DB_PASS="$(openssl rand -hex 24)"
+gcloud sql users set-password eventops --instance=eventops-db --password="$DB_PASS"
+printf 'postgresql://eventops:%s@localhost/eventops?host=/cloudsql/%s' "$DB_PASS" \
+  "gen-lang-client-0095660951:asia-southeast1:eventops-db" | gcloud secrets versions add DATABASE_URL --data-file=-
+
+curl -sO https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v2.14.1/cloud-sql-proxy.linux.amd64
+mv cloud-sql-proxy.linux.amd64 cloud-sql-proxy && chmod +x cloud-sql-proxy
+./cloud-sql-proxy gen-lang-client-0095660951:asia-southeast1:eventops-db --port 5432 & PROXY=$!
+sleep 6
+(cd api && npm install && DATABASE_URL="postgresql://eventops:$DB_PASS@127.0.0.1:5432/eventops" npx prisma migrate deploy)
+kill $PROXY
+```
+
+Add `npm run db:seed` (same `DATABASE_URL`) once to load the demo dataset.
+
 ## Notes
 
 - `db-f1-micro` is the cheapest tier — fine to start; resize later.
-- Migrations apply automatically on each deploy (`prisma migrate deploy`).
 - To seed the demo data once: `gcloud sql connect` or run `npm run db:seed` against
   the instance from Cloud Shell with the same `DATABASE_URL` (optional — real
   events are created through the app).

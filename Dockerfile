@@ -31,5 +31,6 @@ COPY --from=api /app/prisma ./prisma
 COPY --from=api /app/package.json ./package.json
 COPY --from=web /web/dist ./public
 EXPOSE 8080
-# Apply committed migrations, then start. Cloud Run provides PORT=8080.
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/index.js"]
+# Start the server immediately (reliable cold starts). Migrations are applied
+# out-of-band via the Cloud SQL proxy — see deploy/README.md "Migrations".
+CMD ["node", "dist/index.js"]
