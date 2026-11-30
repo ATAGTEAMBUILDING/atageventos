@@ -4,7 +4,10 @@
 // Status enums use Prisma enums; soft-delete via deletedAt on every table.
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // Bundle the query engine for the Cloud Run runtime (Debian bookworm / OpenSSL 3)
+  // alongside the local dev platform.
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
 }
 
 datasource db {
