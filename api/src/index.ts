@@ -11,6 +11,7 @@ import { deliverablesRouter } from "./routes/deliverables.js";
 import { crewRouter } from "./routes/crew.js";
 import { rotationRouter } from "./routes/rotation.js";
 import { resourcesRouter } from "./routes/resources.js";
+import { activitiesRouter } from "./routes/activities.js";
 
 const app = express();
 app.use(cors({ origin: process.env.WEB_ORIGIN ?? "http://localhost:5173", credentials: true }));
@@ -31,6 +32,7 @@ app.use("/api/events", scoresRouter);
 app.use("/api/events", deliverablesRouter);
 app.use("/api/events", rotationRouter);
 app.use("/api/crew", crewRouter);
+app.use("/api/activities", activitiesRouter);
 app.use("/api", resourcesRouter);
 
 // In production, serve the built web app from ./public and let the SPA router

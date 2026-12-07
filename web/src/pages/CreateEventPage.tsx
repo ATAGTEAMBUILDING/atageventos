@@ -1,10 +1,10 @@
-import { useState, Fragment } from "react";
+import { useState, useEffect, Fragment } from "react";
 import { useNavigate, Navigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import { Card, Btn, Field, inputStyle } from "@/components/ui";
 import { Icon } from "@/lib/icons";
 import { useToast } from "@/lib/toast";
-import { createEvent } from "@/lib/api";
+import { createEvent, listActivities, type ActivityCatalogItem } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
 import { PARENT_FOLDER } from "@/domain/seed";
 
@@ -22,12 +22,29 @@ export function CreateEventPage() {
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
   const canNext = step !== 0 || (f.name.trim() !== "" && f.client.trim() !== "");
 
+  const [catalog, setCatalog] = useState<ActivityCatalogItem[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  useEffect(() => {
+    listActivities()
+      .then(setCatalog)
+      .catch(() => setCatalog([]));
+  }, []);
+  const toggleActivity = (slug: string) =>
+    setSelected((s) => (s.includes(slug) ? s.filter((x) => x !== slug) : [...s, slug]));
+  const selectedNames = selected.map((slug) => catalog.find((c) => c.slug === slug)?.name ?? slug);
+
   async function finish() {
     const ev = await createEvent({
       name: f.name, client: f.client, codename: f.codename, venue: f.venue, city: f.city,
       date: f.date, pax: Number(f.pax) || 0, teams: Number(f.teams) || 0,
+      activities: selected,
     });
-    toast("Event created — folder scaffolded in Drive", "good");
+    toast(
+      selected.length
+        ? `Event created — ${selected.length} ${selected.length === 1 ? "activity" : "activities"} duplicated into Drive`
+        : "Event created — folder scaffolded in Drive",
+      "good",
+    );
     navigate(`/events/${ev.id}`);
   }
 
@@ -102,7 +119,11 @@ export function CreateEventPage() {
           </div>
         )}
         {step === 2 && (
-          <div className="grid sm:grid-cols-3 gap-4">
+          <div className="flex flex-col gap-5">
+            <Field label="Activities" hint="Pick the activities this event runs. Each one's checklist, event flow, score sheet and slides are copied from the template library into the event's Drive folder.">
+              <ActivityPicker catalog={catalog} selected={selected} onToggle={toggleActivity} />
+            </Field>
+            <div className="grid sm:grid-cols-3 gap-4">
             <Field label="Challenge stations">
               <input type="number" value={f.stations} onChange={(e) => set("stations", e.target.value)} className="rounded-lg px-3 py-2 text-sm w-full" style={inputStyle} />
             </Field>
@@ -119,6 +140,7 @@ export function CreateEventPage() {
             <p className="sm:col-span-3 text-xs text-faint">
               With {f.teams || 0} teams over {f.stations || 0} stations, the rotation tool adds a Base Camp rest slot so every team clears every challenge with no clash.
             </p>
+            </div>
           </div>
         )}
         {step === 3 && (
@@ -142,6 +164,7 @@ export function CreateEventPage() {
                 ["Window", f.time],
                 ["Delegates", `${f.pax || 0} · ${f.teams || 0} teams`],
                 ["Programme", `${f.stations || 0} stations × ${f.roundMin || 0} min`],
+                ["Activities", selected.length ? `${selected.length} selected` : "None"],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-4 border-b pb-2" style={{ borderColor: "var(--border)" }}>
                   <span className="text-muted">{k}</span>
@@ -172,6 +195,109 @@ export function CreateEventPage() {
           </Btn>
         </div>
       </div>
+    </div>
+  );
+}
+
+function ActivityPicker({
+  catalog,
+  selected,
+  onToggle,
+}: {
+  catalog: ActivityCatalogItem[];
+  selected: string[];
+  onToggle: (slug: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const selectedItems = selected
+    .map((slug) => catalog.find((c) => c.slug === slug))
+    .filter((c): c is ActivityCatalogItem => Boolean(c));
+  const filtered = catalog.filter((c) => c.name.toLowerCase().includes(query.trim().toLowerCase()));
+
+  if (!catalog.length) {
+    return (
+      <div className="rounded-lg px-3 py-2.5 text-sm text-muted" style={inputStyle}>
+        No activity library connected yet — activities will be available once the Drive library is linked.
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="rounded-lg px-3 py-2 text-sm w-full flex items-center justify-between gap-2"
+        style={inputStyle}
+      >
+        <span className={selected.length ? "" : "text-faint"}>
+          {selected.length ? `${selected.length} ${selected.length === 1 ? "activity" : "activities"} selected` : "Select activities…"}
+        </span>
+        <Icon name="chevD" className="w-4 h-4 shrink-0 text-faint" />
+      </button>
+
+      {selectedItems.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mt-2">
+          {selectedItems.map((c) => (
+            <button
+              key={c.slug}
+              type="button"
+              onClick={() => onToggle(c.slug)}
+              className="flex items-center gap-1 rounded-full pl-2.5 pr-1.5 py-1 text-xs font-medium"
+              style={{ background: "var(--accent-sft)", color: "var(--accent-2)" }}
+            >
+              {c.name}
+              <span className="w-4 h-4 rounded-full flex items-center justify-center" style={{ background: "var(--accent-2)", color: "#fff" }}>
+                <Icon name="chevL" className="w-2.5 h-2.5 rotate-45" stroke={3} />
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div
+            className="absolute z-20 mt-1 w-full rounded-lg shadow-lg overflow-hidden"
+            style={{ background: "var(--surface)", border: "1px solid var(--border-2)" }}
+          >
+            <div className="p-2 border-b" style={{ borderColor: "var(--border)" }}>
+              <input
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search activities…"
+                className="rounded-md px-2.5 py-1.5 text-sm w-full"
+                style={inputStyle}
+              />
+            </div>
+            <div className="max-h-64 overflow-y-auto py-1">
+              {filtered.length === 0 && <div className="px-3 py-2 text-sm text-faint">No matches.</div>}
+              {filtered.map((c) => {
+                const on = selected.includes(c.slug);
+                return (
+                  <button
+                    key={c.slug}
+                    type="button"
+                    onClick={() => onToggle(c.slug)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-left hover:bg-[var(--surface-2)]"
+                  >
+                    <span
+                      className="w-4 h-4 rounded flex items-center justify-center shrink-0"
+                      style={on ? { background: "var(--accent)", color: "#fff" } : { border: "1.5px solid var(--border-2)" }}
+                    >
+                      {on && <Icon name="check" className="w-3 h-3" stroke={3} />}
+                    </span>
+                    <span className="flex-1 truncate">{c.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

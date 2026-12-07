@@ -99,6 +99,7 @@ model Event {
   readiness     Int         @default(0)
   budgetAllocUsd Int        @default(600)
   driveFolderId String?
+  activities    String[]    @default([])
   leadProducer   User?   @relation("EventLeadProducer", fields: [leadProducerId], references: [id])
   leadProducerId String?
   createdBy      User?   @relation("EventCreatedBy", fields: [createdById], references: [id])

@@ -39,6 +39,17 @@ export interface CreateEventInput {
   date: string;
   pax: number;
   teams: number;
+  activities?: string[];
+}
+
+export interface ActivityCatalogItem {
+  name: string;
+  slug: string;
+  has: { checklist: boolean; eventFlow: boolean; scoreSheet: boolean; slides: boolean };
+}
+
+export async function listActivities(): Promise<ActivityCatalogItem[]> {
+  return getJSON<ActivityCatalogItem[]>("/api/activities");
 }
 
 export async function createEvent(input: CreateEventInput): Promise<EventSummary> {

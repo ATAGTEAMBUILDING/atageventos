@@ -37,6 +37,7 @@ export function toEventSummary(e: Event) {
     pax: e.pax,
     teams: e.teamsPlanned,
     readiness: e.readiness,
+    activities: e.activities ?? [],
   };
 }
 

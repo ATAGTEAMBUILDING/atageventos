@@ -26,6 +26,7 @@ export interface EventSummary {
   pax: number;
   teams: number;
   readiness: number; // 0-100
+  activities?: string[]; // selected activity slugs
 }
 
 export interface EventDetail extends EventSummary {
