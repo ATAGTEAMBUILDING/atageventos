@@ -215,6 +215,15 @@ function ActivityPicker({
     .filter((c): c is ActivityCatalogItem => Boolean(c));
   const filtered = catalog.filter((c) => c.name.toLowerCase().includes(query.trim().toLowerCase()));
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
   if (!catalog.length) {
     return (
       <div className="rounded-lg px-3 py-2.5 text-sm text-muted" style={inputStyle}>
@@ -263,7 +272,7 @@ function ActivityPicker({
             className="absolute z-20 mt-1 w-full rounded-lg shadow-lg overflow-hidden"
             style={{ background: "var(--surface)", border: "1px solid var(--border-2)" }}
           >
-            <div className="p-2 border-b" style={{ borderColor: "var(--border)" }}>
+            <div className="p-2 border-b flex items-center gap-2" style={{ borderColor: "var(--border)" }}>
               <input
                 autoFocus
                 value={query}
@@ -272,6 +281,15 @@ function ActivityPicker({
                 className="rounded-md px-2.5 py-1.5 text-sm w-full"
                 style={inputStyle}
               />
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close"
+                className="shrink-0 w-7 h-7 rounded-md flex items-center justify-center hover:bg-[var(--surface-2)]"
+                style={{ border: "1px solid var(--border-2)" }}
+              >
+                <Icon name="chevL" className="w-3.5 h-3.5 rotate-45 text-faint" stroke={3} />
+              </button>
             </div>
             <div className="max-h-64 overflow-y-auto py-1">
               {filtered.length === 0 && <div className="px-3 py-2 text-sm text-faint">No matches.</div>}
@@ -294,6 +312,12 @@ function ActivityPicker({
                   </button>
                 );
               })}
+            </div>
+            <div className="flex items-center justify-between gap-2 px-3 py-2 border-t" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+              <span className="text-xs text-faint">{selected.length} selected</span>
+              <Btn size="sm" icon="check" onClick={() => setOpen(false)}>
+                Done
+              </Btn>
             </div>
           </div>
         </>
